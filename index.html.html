@@ -1,0 +1,1133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SCOOMPA LTD - Terminal Node</title>
+  
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-auth.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg: #0b0f19; --surface: #131c2e; --surface-card: #1c2942; --border: #2a3b5c; 
+      --text: #f3f4f6; --gm: #9ca3af; --g5: #10b981; --g9: #059669; --rd: #ef4444; 
+      --am: #f59e0b; --accent: #3b82f6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { background-color: var(--bg); color: var(--text); min-height: 100vh; display: flex; flex-direction: column; padding-bottom: 75px; }
+
+    #auth-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: var(--bg); z-index: 9999; display: flex; align-items: center; justify-content: center; padding: 20px; }
+    .auth-box { background: var(--surface); border: 1px solid var(--border); width: 100%; max-width: 420px; border-radius: 12px; padding: 30px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
+    .auth-brand { text-align: center; margin-bottom: 25px; }
+    .auth-brand h2 { font-family: 'Space Mono', monospace; color: var(--accent); font-size: 24px; }
+    .auth-brand p { color: var(--gm); font-size: 13px; margin-top: 5px; }
+    .auth-tabs { display: flex; background: var(--bg); padding: 4px; border-radius: 8px; margin-bottom: 20px; }
+    .auth-tab { flex: 1; background: none; border: none; color: var(--gm); padding: 10px; font-weight: 600; font-size: 14px; cursor: pointer; border-radius: 6px; }
+    .auth-tab.active { background: var(--surface-card); color: var(--text); }
+
+    #pin-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(11, 15, 25, 0.95); z-index: 9998; display: none; flex-direction: column; align-items: center; justify-content: center; }
+    .pin-box { width: 100%; max-width: 320px; text-align: center; }
+    .pin-dots { font-family: 'Space Mono', monospace; font-size: 32px; letter-spacing: 10px; height: 40px; color: var(--accent); margin: 20px 0; }
+    .pin-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 15px; }
+    .pin-btn { background: var(--surface); border: 1px solid var(--border); color: var(--text); font-size: 24px; font-weight: bold; padding: 20px; border-radius: 50%; aspect-ratio: 1; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+    .pin-btn:active { background: var(--border); }
+
+    header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;}
+    .sys-info h1 { font-family: 'Space Mono', monospace; font-size: 22px; color: var(--accent); font-weight: 700; letter-spacing: 1px; display: flex; align-items: center; gap: 10px;}
+    .sys-info p { font-size: 12px; color: var(--gm); font-weight: 500; margin-top: 4px; display: flex; align-items: center; gap: 10px;}
+    .live-clock { color: var(--g5); font-family: 'Space Mono', monospace; font-weight: 700; background: var(--surface-card); padding: 4px 8px; border-radius: 4px; border: 1px solid var(--border);}
+    
+    .kpi-container { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 20px; }
+    .kpi-card { background: var(--surface); border: 1px solid var(--border); padding: 15px; border-radius: 10px; }
+    .kpi-label { font-size: 11px; font-weight: 600; color: var(--gm); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-value { font-family: 'Space Mono', monospace; font-size: 18px; font-weight: 700; margin-top: 5px; }
+
+    .tab { display: none; padding: 0 20px; max-width: 900px; width: 100%; margin: 0 auto; }
+    .tab.on { display: block; }
+
+    .form-group { margin-bottom: 16px; }
+    label { display: block; font-size: 12px; font-weight: 600; color: var(--gm); margin-bottom: 6px; }
+    
+    /* MODIFIED: Forces calendars to be dark mode so the icon is white and visible */
+    input, select, textarea { width: 100%; background: var(--surface); border: 1px solid var(--border); color: var(--text); padding: 12px; border-radius: 8px; font-size: 14px; outline: none; color-scheme: dark; }
+    input:focus, select:focus { border-color: var(--accent); }
+    ::-webkit-calendar-picker-indicator { filter: invert(1); cursor: pointer; }
+
+    .btn-row { display: flex; gap: 10px; margin-bottom: 20px; }
+    .btn-toggle { flex: 1; background: var(--surface); border: 1px solid var(--border); color: var(--gm); padding: 10px; font-weight: 600; font-size: 13px; border-radius: 8px; cursor: pointer; }
+    .btn-toggle.active { background: var(--accent); color: white; border-color: var(--accent); }
+    #btn-type-stock.active { background: var(--am); border-color: var(--am); }
+    #btn-type-exp.active { background: var(--rd); border-color: var(--rd); }
+
+    .combo-input { display: flex; gap: 8px; }
+    .btn-add-inline { background: var(--surface-card); border: 1px solid var(--border); color: var(--text); padding: 0 16px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+
+    .search-filter-box { margin-bottom: 15px; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 10px; }
+    .card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+    .c-title { font-weight: 600; font-size: 14px; }
+    .c-sub { font-size: 11px; color: var(--gm); margin-top: 4px; }
+    .c-val { font-family: 'Space Mono', monospace; font-weight: 700; font-size: 13px; }
+
+    .btn-primary { width: 100%; background: var(--g5); color: white; border: none; padding: 14px; font-size: 15px; font-weight: 700; border-radius: 8px; cursor: pointer; margin-top: 10px; margin-bottom: 20px; }
+    .btn-primary:active { background: var(--g9); }
+    .btn-sys { background: var(--surface-card); border: 1px solid var(--border); color: var(--text); padding: 12px; font-size: 13px; font-weight: 600; border-radius: 8px; cursor: pointer; width: 100%; text-align: center; margin-bottom: 10px;}
+
+    .insights-card { background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 20px; }
+    .insights-header { font-family: 'Space Mono', monospace; color: var(--accent); font-weight: 700; font-size: 14px; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 1px; display: flex; align-items: center; gap: 8px;}
+    .insights-body { font-size: 13px; line-height: 1.6; color: var(--text); }
+    .insights-tips { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--border); }
+    .insights-tips li { list-style-type: none; position: relative; padding-left: 18px; margin-bottom: 6px; color: var(--gm); font-size: 12px;}
+    .insights-tips li::before { content: "→"; position: absolute; left: 0; color: var(--g5); }
+
+    .restock-container, .debt-dash-container { background: rgba(239, 68, 68, 0.05); border: 1px solid rgba(239, 68, 68, 0.2); border-radius: 10px; padding: 15px; margin-bottom: 15px; }
+    .debt-dash-container { background: rgba(245, 158, 11, 0.05); border-color: rgba(245, 158, 11, 0.2); }
+    .restock-header { font-size: 12px; font-weight: 700; color: var(--rd); margin-bottom: 10px; text-transform: uppercase; display: flex; align-items: center; gap: 6px; }
+    .debt-header { color: var(--am); }
+    
+    .totals-banner { background: var(--surface-card); border: 1px solid var(--g5); padding: 12px; border-radius: 8px; margin-bottom: 15px; text-align: center; font-family: 'Space Mono', monospace; font-size: 14px; font-weight: bold; color: var(--g5); display: none;}
+    .itemized-banner { background: var(--surface-card); padding: 15px; border-radius: 8px; margin-bottom: 15px; display: none; border: 1px solid var(--border); }
+
+    nav { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 6px 2px; z-index: 999; }
+    .nb { background: none; border: none; color: var(--gm); display: flex; flex-direction: column; align-items: center; font-size: 9.5px; font-weight: 600; cursor: pointer; flex: 1; padding: 4px 0;}
+    .nb svg { width: 18px; height: 18px; fill: currentColor; margin-bottom: 3px; }
+    .nb.on { color: var(--accent); }
+  </style>
+</head>
+<body>
+
+  <div id="auth-overlay">
+    <div class="auth-box">
+      <div class="auth-brand">
+        <h2>SCOOMPA LTD</h2>
+        <p>Enterprise Realtime Ledger Terminal</p>
+      </div>
+      <div class="auth-tabs">
+        <button id="btn-login-tab" class="auth-tab active" onclick="setAuthMode('login')">Sign In</button>
+        <button id="btn-signup-tab" class="auth-tab" onclick="setAuthMode('signup')">Provision</button>
+      </div>
+      <div id="loading-state" style="text-align:center; padding: 20px; font-family: 'Space Mono', monospace;">
+        Synchronizing Security Core...
+      </div>
+      <div id="auth-form-elements" style="display: none;">
+        <div class="form-group">
+          <label>Terminal Operator Identity (Email)</label>
+          <input type="email" id="auth-email" placeholder="operator@domain.com">
+        </div>
+        <div class="form-group">
+          <label>Cryptographic Passkey</label>
+          <input type="password" id="auth-pass" placeholder="••••••••">
+        </div>
+        <button id="auth-btn" class="btn-primary" style="background: var(--accent);" onclick="processAuth()">Secure Sign In</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="pin-overlay">
+    <div class="pin-box">
+      <h3 id="pin-title" style="font-family:'Space Mono', monospace; font-size:18px;">Verification Required</h3>
+      <div class="pin-dots" id="pin-dots"></div>
+      <div class="pin-grid">
+        <button class="pin-btn" onclick="addPin('1')">1</button>
+        <button class="pin-btn" onclick="addPin('2')">2</button>
+        <button class="pin-btn" onclick="addPin('3')">3</button>
+        <button class="pin-btn" onclick="addPin('4')">4</button>
+        <button class="pin-btn" onclick="addPin('5')">5</button>
+        <button class="pin-btn" onclick="addPin('6')">6</button>
+        <button class="pin-btn" onclick="addPin('7')">7</button>
+        <button class="pin-btn" onclick="addPin('8')">8</button>
+        <button class="pin-btn" onclick="addPin('9')">9</button>
+        <button class="pin-btn" style="background:var(--surface-card); font-size:14px;" onclick="clearPin()">CLR</button>
+        <button class="pin-btn" onclick="addPin('0')">0</button>
+        <button class="pin-btn" style="background:var(--surface-card); font-size:14px;" onclick="closeOverlays()">ESC</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="debt-modal-wrapper" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; align-items:center; justify-content:center;">
+    <div style="background:var(--surface-card); padding:20px; border:1px solid var(--border); border-radius:8px; width:300px; box-shadow: 0 10px 25px rgba(0,0,0,0.5);">
+      <h3 style="margin-top:0; color:var(--text);">Process Payment</h3>
+      <p id="modal-debt-info" style="font-size:13px; color:var(--g5); margin-bottom:15px;"></p>
+      
+      <label style="display:block; margin-bottom:5px; color:var(--gm); font-size:12px;">Amount Paid (KES):</label>
+      <input type="number" id="modal-debt-amount" style="width:100%; padding:10px; margin-bottom:15px; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:4px; box-sizing:border-box;">
+      
+      <label style="display:block; margin-bottom:5px; color:var(--gm); font-size:12px;">Date of Payment:</label>
+      <input type="date" id="modal-debt-date" style="width:100%; padding:10px; margin-bottom:20px; background:var(--bg); border:1px solid var(--border); color:var(--text); border-radius:4px; box-sizing:border-box;">
+      
+      <div style="display:flex; justify-content:space-between;">
+        <button onclick="closeDebtPaymentModal()" style="padding:10px; background:transparent; border:1px solid var(--gm); color:var(--text); border-radius:4px; cursor:pointer; width:48%;">Cancel</button>
+        <button onclick="confirmDebtPayment()" style="padding:10px; background:var(--g5); border:none; color:#000; font-weight:bold; border-radius:4px; cursor:pointer; width:48%;">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <header>
+    <div class="sys-info">
+      <h1>SCOOMPA LTD <svg viewBox="0 0 24 24" style="width:20px; height:20px; fill:currentColor;"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg></h1>
+      <p id="sys-status">
+        <span id="user-display">Awaiting Auth</span>
+        <span class="live-clock" id="live-clock">--:--:--</span>
+      </p>
+    </div>
+  </header>
+
+  <div id="tab-dash" class="tab on">
+    <div class="kpi-container" style="padding: 20px 0;">
+      <div class="kpi-card" style="border-left: 4px solid var(--accent);">
+        <div class="kpi-label">Net Operating Position</div>
+        <div class="kpi-value" id="kpi-profit" style="color:var(--g5);">KES 0.00</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Realized Revenue</div>
+        <div class="kpi-value" id="kpi-rev">KES 0.00</div>
+      </div>
+      <div class="kpi-card" style="border-left: 4px solid var(--rd);">
+        <div class="kpi-label">Credit Exposure (All Time)</div>
+        <div class="kpi-value" id="kpi-debt" style="color:var(--rd);">KES 0.00</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Invested Valuation (All Time)</div>
+        <div class="kpi-value" id="kpi-invested">KES 0.00</div>
+      </div>
+    </div>
+
+    <div class="insights-card">
+      <div class="insights-header">
+        <svg style="width:16px; height:16px;" viewBox="0 0 24 24"><path fill="currentColor" d="M12 22C6.48 22 2 17.52 2 12S6.48 2 12 2s10 4.48 10 10-4.48 10-10 10zm-1-6h2v2h-2v-2zm0-10h2v8h-2V6z"/></svg>
+        Automated Business Trajectory
+      </div>
+      <div class="insights-body" id="insights-text">Aggregating stream data...</div>
+      <div class="insights-tips">
+        <label style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--accent); margin-bottom:6px;">Strategic Prescriptions</label>
+        <div id="insights-suggestions"></div>
+      </div>
+    </div>
+
+    <div class="debt-dash-container" id="dash-debt-box" style="display: none;">
+      <div class="restock-header debt-header">Pending Credit Exposure Summary</div>
+      <div id="dash-debt-list" style="font-size: 12px; color: var(--text); line-height: 1.6;"></div>
+    </div>
+
+    <h2 style="font-size:16px; font-weight:700; margin-bottom:15px; letter-spacing:0.3px;">Realtime Activity Stream</h2>
+    
+    <div class="btn-row" style="margin-bottom: 15px;">
+      <button id="tog-dash-sale" class="btn-toggle active" onclick="setDashView('sale')">Sales</button>
+      <button id="tog-dash-stock" class="btn-toggle" onclick="setDashView('stock')" style="background:var(--surface);">Stock</button>
+      <button id="tog-dash-exp" class="btn-toggle" onclick="setDashView('exp')" style="background:var(--surface);">Expenses</button>
+    </div>
+
+    <div id="dash-list"></div>
+  </div>
+
+  <div id="tab-entry" class="tab">
+    <div class="btn-row">
+      <button id="btn-type-sale" class="btn-toggle active" onclick="setEntryType('sale')">Register Sale</button>
+      <button id="btn-type-stock" class="btn-toggle" onclick="setEntryType('stock')">Procure Stock</button>
+      <button id="btn-type-exp" class="btn-toggle" onclick="setEntryType('exp')">Log Expense</button>
+    </div>
+
+    <div id="dropdowns-container">
+      <div class="form-group">
+        <label>Division Category Cluster</label>
+        <div class="combo-input">
+          <select id="sel-cat" onchange="buildSubcategoryDropdown()"></select>
+          <button class="btn-add-inline" onclick="addNewOption('cat')">+</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Classification Node Sub-Category</label>
+        <div class="combo-input">
+          <select id="sel-subcat" onchange="buildItemDropdown()"></select>
+          <button class="btn-add-inline" onclick="addNewOption('subcat')">+</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Target Inventory Stock Keeping Unit (SKU)</label>
+        <div class="combo-input">
+          <select id="sel-item" onchange="fetchLatestPrices()"></select>
+          <button class="btn-add-inline" onclick="addNewOption('item')">+</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="exp-container" class="form-group" style="display:none;">
+      <label>Operational Overhead / Expense Description</label>
+      <input type="text" id="e-exp-desc" placeholder="e.g., Transport, Electricity, Lunch">
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div class="form-group">
+        <label id="lbl-qty">Quantity Matrix</label>
+        <input type="number" id="e-qty" value="1" oninput="calcDynamicProfit()">
+      </div>
+      <div class="form-group">
+        <label id="lbl-cost">Wholesale Base Value Cost (Unit)</label>
+        <input type="number" id="e-cost" placeholder="KES" oninput="calcDynamicProfit()">
+      </div>
+    </div>
+
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px;">
+      <div class="form-group" id="wrap-sell-unit">
+        <label>Outbound Retail Target Value (Unit)</label>
+        <input type="number" id="e-sell" placeholder="KES" oninput="calcDynamicProfit()">
+      </div>
+      <div class="form-group" id="wrap-received">
+        <label>Instant Liquidity Received</label>
+        <input type="number" id="e-received" placeholder="Leave blank if fully paid" oninput="calcDynamicProfit()">
+      </div>
+    </div>
+
+    <div id="wrap-sale-extras">
+      <div class="form-group">
+        <label>Client Entity Context (Required for Accrued Debt)</label>
+        <input type="text" id="e-cust" placeholder="Walk-in Buyer">
+      </div>
+      <div class="form-group">
+        <label style="margin-bottom:10px;">Outbound Liquidity Mechanism Gate</label>
+        <div style="display:flex; gap:15px; background:var(--surface); padding:12px; border-radius:8px; border:1px solid var(--border); flex-wrap: wrap;">
+          <label style="display:inline-flex; align-items:center; margin:0; cursor:pointer; color:var(--text); gap:6px;">
+            <input type="radio" name="pay_mode" value="Cash" checked style="width:auto;"> Cash
+          </label>
+          <label style="display:inline-flex; align-items:center; margin:0; cursor:pointer; color:var(--text); gap:6px;">
+            <input type="radio" name="pay_mode" value="M-Pesa" style="width:auto;"> M-Pesa
+          </label>
+          <label style="display:inline-flex; align-items:center; margin:0; cursor:pointer; color:var(--text); gap:6px;">
+            <input type="radio" name="pay_mode" value="Till" style="width:auto;"> Till
+          </label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Realtime Projected Position Margin Delta</label>
+        <input type="text" id="e-profit-display" value="KES 0.00" readonly style="font-family:'Space Mono', monospace; font-weight:700; background:var(--surface-card); border-color:var(--border);">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Historical Epoch Registry Date</label>
+      <input type="date" id="e-date">
+    </div>
+
+    <button id="btn-submit-entry" class="btn-primary" onclick="initiateSecureSave()">Commit Transaction Architecture</button>
+  </div>
+
+  <div id="tab-hist" class="tab">
+    <div class="search-filter-box" style="display:flex; gap:10px;">
+      <select id="filter-range" style="flex:1;" onchange="document.getElementById('filter-date').value=''; renderAllViews()">
+        <option value="all">All Time History</option>
+        <option value="daily">Today's Ledger</option>
+        <option value="weekly">This Week</option>
+        <option value="monthly">This Month</option>
+      </select>
+      <input type="date" id="filter-date" style="flex:1;" onchange="document.getElementById('filter-range').value='all'; renderAllViews()" title="Pick a specific date">
+      <button class="btn-sys" style="padding: 0 15px; margin-bottom: 0;" onclick="clearFilters()">Reset</button>
+    </div>
+    
+    <div id="hist-totals-banner" class="totals-banner"></div>
+    
+    <div id="itemized-sales-banner" class="itemized-banner">
+       <h3 style="font-size: 13px; color: var(--accent); margin-bottom: 12px; text-transform: uppercase;">Units Sold (Filtered Period)</h3>
+       <div id="itemized-sales-list" style="font-size: 13px; color: var(--text);"></div>
+    </div>
+
+    <div class="search-filter-box">
+      <input type="text" id="search-hist" placeholder="Filter through ledger tags..." oninput="renderAllViews()">
+    </div>
+    <div id="hist-list"></div>
+  </div>
+
+  <div id="tab-debt" class="tab">
+    <div class="search-filter-box" style="display:flex; gap:8px;">
+      <input type="text" id="search-debt" placeholder="Search accounts at risk..." style="flex:1;" oninput="filterDebtList(this.value)">
+      <button class="btn-sys" style="background:var(--accent); border:none; width:auto; margin-bottom:0;" onclick="shortcut('whatsapp')">WhatsApp</button>
+      <button class="btn-sys" style="background:var(--accent); border:none; width:auto; margin-bottom:0;" onclick="shortcut('sms')">SMS</button>
+    </div>
+    <div id="debt-list"></div>
+  </div>
+
+  <div id="tab-stock" class="tab">
+    <div class="restock-container" id="restock-box" style="display: none;">
+      <div class="restock-header">
+        <svg style="width:16px; height:16px;" viewBox="0 0 24 24"><path fill="currentColor" d="M12 2L1 21h22L12 2zm0 3.99L19.53 19H4.47L12 5.99zM11 16h2v2h-2v-2zm0-6h2v4h-2v-4z"/></svg>
+        Restock Indicators Needed (&lt;= 3 Units)
+      </div>
+      <div id="restock-alerts-list" style="font-size: 12px; color: var(--text); line-height: 1.5;"></div>
+    </div>
+
+    <div class="search-filter-box">
+      <input type="text" id="search-stock" placeholder="Filter item nodes..." oninput="filterStockList(this.value)">
+    </div>
+    <div id="stock-list"></div>
+  </div>
+
+  <div id="tab-analytics" class="tab">
+    <h2 style="font-size:16px; font-weight:700; margin-bottom:15px; letter-spacing:0.3px;">Item Performance Analytics</h2>
+    
+    <div class="search-filter-box">
+      <label>Select Target Item SKU</label>
+      <select id="analytics-item" onchange="renderAnalytics()"></select>
+    </div>
+    
+    <div class="search-filter-box" style="display:flex; gap:10px;">
+      <select id="analytics-range" style="flex:1;" onchange="document.getElementById('analytics-date').value=''; renderAnalytics()">
+        <option value="all">All Time</option>
+        <option value="daily">Today</option>
+        <option value="weekly">This Week</option>
+        <option value="monthly">This Month</option>
+      </select>
+      <input type="date" id="analytics-date" style="flex:1;" onchange="document.getElementById('analytics-range').value='all'; renderAnalytics()">
+    </div>
+
+    <div class="kpi-container" style="padding: 10px 0;">
+      <div class="kpi-card" style="border-left: 4px solid var(--accent);">
+        <div class="kpi-label">Units Sold (Selected Period)</div>
+        <div class="kpi-value" id="ana-units" style="color:var(--text);">0</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Gross Revenue Generated</div>
+        <div class="kpi-value" id="ana-rev">KES 0.00</div>
+      </div>
+      <div class="kpi-card" style="border-left: 4px solid var(--rd);">
+        <div class="kpi-label">Capital Invested (COGS)</div>
+        <div class="kpi-value" id="ana-cost" style="color:var(--rd);">KES 0.00</div>
+      </div>
+      <div class="kpi-card" style="border-left: 4px solid var(--g5);">
+        <div class="kpi-label">Net Accrued (Profit)</div>
+        <div class="kpi-value" id="ana-profit" style="color:var(--g5);">KES 0.00</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-tools" class="tab">
+    <h2 style="font-size:16px; font-weight:700; margin-bottom:15px; letter-spacing:0.3px;">System Tools & Security</h2>
+    <div class="card">
+      <div class="c-title">Authentication Gateways</div>
+      <div class="c-sub" style="margin-bottom:15px;">Manage operational PINs and emergency functions.</div>
+      <button class="btn-sys" onclick="changePinClick('entry')">Update Log Entry PIN</button>
+      <button class="btn-sys" onclick="changePinClick('admin')">Update Master Admin PIN</button>
+      <button class="btn-sys" onclick="exportData()" style="border-color:var(--g5); color:var(--g5);">Export Ledger Data (CSV)</button>
+      <button class="btn-sys" style="border-color:var(--rd); color:var(--rd); margin-top:20px;" onclick="clearData()">WIPE ALL DATABASE LOGS</button>
+      <button class="btn-sys" style="background:var(--rd); border:none; color:white;" onclick="logout()">LOGOUT ACTIVE SESSION</button>
+    </div>
+  </div>
+
+  <nav>
+    <button class="nb on" onclick="navTo('dash', this)">
+      <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>Dash
+    </button>
+    <button class="nb" onclick="navTo('entry', this)">
+      <svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></svg>Log
+    </button>
+    <button class="nb" onclick="navTo('hist', this)">
+      <svg viewBox="0 0 24 24"><path d="M13 3c-4.97 0-9 4.03-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42C8.27 19.99 10.51 21 13 21c4.97 0 9-4.03 9-9s-4.03-9-9-9zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>Ledger
+    </button>
+    <button class="nb" onclick="navTo('debt', this)">
+      <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 17h-2v-2h2v2zm2.07-7.75l-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.1.45-2.1 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41 0-1.1-.9-2-2-2s-2 .9-2 2H7c0-2.76 2.24-5 5-5s5 2.24 5 5c0 1.04-.42 1.99-1.07 2.75z"/></svg>Debts
+    </button>
+    <button class="nb" onclick="navTo('stock', this)">
+      <svg viewBox="0 0 24 24"><path d="M4 6H2v14c0 1.1.9 2 2 2h14v-2H4V6zm16-4H8c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H8V4h12v12z"/></svg>Stock
+    </button>
+    <button class="nb" onclick="navTo('analytics', this)">
+      <svg viewBox="0 0 24 24"><path d="M3 3v18h18V21H5V3H3zm6 14l-4-4v4h4v-4zm6-6l-4 4v6h4v-6zm6-8l-4 4v10h4V3z"/></svg>Stats
+    </button>
+    <button class="nb" onclick="navTo('tools', this)">
+      <svg viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.06-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.73,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.06,0.94l-2.03,1.58 c-0.18,0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.49-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg>Tools
+    </button>
+  </nav>
+
+  <script>
+    const firebaseConfig = {
+      apiKey: "AIzaSyAj80SeEG8Tcafu9wv3SU5CnI_I7alWfm8",
+      authDomain: "my-business-tracker-2338e.firebaseapp.com",
+      databaseURL: "https://my-business-tracker-2338e-default-rtdb.firebaseio.com",
+      projectId: "my-business-tracker-2338e",
+      storageBucket: "my-business-tracker-2338e.firebasestorage.app",
+      messagingSenderId: "361097853611",
+      appId: "1:361097853611:web:bdf0a1a1a68617989055ee",
+      measurementId: "G-67WFCMBPXJ"
+    };
+
+    function showSystemError(title, message) { alert(`🛑 CRITICAL FIREBASE REJECTION: ${title}\n\n${message}`); }
+
+    try { firebase.initializeApp(firebaseConfig); } catch (e) { showSystemError("Initialization Interrupted", e.message); }
+    const db = firebase.database();
+
+    let state = {
+      user: null,
+      pin: localStorage.getItem('sc_pin') || null,
+      adminPin: localStorage.getItem('sc_admin_pin') || null,
+      ledger: [],
+      catalog: { "General": { "Uncategorized": ["Misc Item"] } },
+      entryType: 'sale',
+      dashView: 'sale', 
+      editingId: null, 
+      pendingAction: null,
+      securityContextRequested: 'standard' 
+    };
+
+    window.addEventListener('resize', () => { document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`); });
+    document.documentElement.style.setProperty('--vh', `${window.innerHeight * 0.01}px`);
+
+    // LIVE CLOCK LOGIC
+    setInterval(() => {
+      const clockElement = document.getElementById('live-clock');
+      if(clockElement) { clockElement.innerText = new Date().toLocaleTimeString('en-US', {hour12: true}); }
+    }, 1000);
+
+    // Persistent Auth Logic
+    let authMode = 'login';
+    function setAuthMode(mode) {
+      authMode = mode;
+      document.getElementById('btn-login-tab').classList.remove('active');
+      document.getElementById('btn-signup-tab').classList.remove('active');
+      document.getElementById(`btn-${mode}-tab`).classList.add('active');
+      document.getElementById('auth-btn').innerText = mode === 'login' ? 'Secure Sign In' : 'Register Terminal Node';
+    }
+
+    function processAuth() {
+      const email = document.getElementById('auth-email').value;
+      const pass = document.getElementById('auth-pass').value;
+      if(!email || !pass) return alert("Credentials required.");
+      if(authMode === 'login') firebase.auth().signInWithEmailAndPassword(email, pass).catch(e => alert(e.message));
+      else firebase.auth().createUserWithEmailAndPassword(email, pass).catch(e => alert(e.message));
+    }
+
+    firebase.auth().onAuthStateChanged(user => {
+      if(user) {
+        state.user = user;
+        document.getElementById('auth-overlay').style.display = 'none';
+        document.getElementById('user-display').innerText = `Logged In: ${user.email.split('@')[0]}`;
+        
+        if(!state.pin || !state.adminPin) { 
+          alert("System Configuration Required: Setup validation operational PIN architectures."); 
+          openSecurityGate(null, 'standard'); 
+        }
+        syncDatabase();
+      } else {
+        document.getElementById('loading-state').style.display = 'none';
+        document.getElementById('auth-form-elements').style.display = 'block';
+        document.getElementById('auth-overlay').style.display = 'flex';
+      }
+    });
+
+    function logout() { firebase.auth().signOut().then(() => location.reload()); }
+
+    function syncDatabase() {
+      const ledgerRef = db.ref(`users/${state.user.uid}/ledger`);
+      ledgerRef.on('value', snap => {
+        const rawData = snap.val() || {};
+        state.ledger = Object.values(rawData).filter(tx => tx && typeof tx === 'object' && tx.id).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
+        renderAllViews();
+        renderAnalytics();
+      }, error => showSystemError("SYNC DISCONNECTED", error.message));
+
+      db.ref(`users/${state.user.uid}/catalog`).on('value', snap => {
+        const val = snap.val();
+        state.catalog = (val && typeof val === 'object') ? val : { "General": { "Uncategorized": ["Misc Item"] } };
+        buildCategoryDropdown();
+        buildAnalyticsDropdown();
+      });
+    }
+
+    function saveCatalogCloud() { if(state.user) db.ref(`users/${state.user.uid}/catalog`).set(state.catalog); }
+
+    // PIN Gate
+    let pinBuffer = "";
+    function openSecurityGate(actionCallback, contextMode) {
+      state.pendingAction = actionCallback; 
+      state.securityContextRequested = contextMode || 'standard';
+      pinBuffer = "";
+      document.getElementById('pin-dots').innerText = "";
+      
+      if(state.securityContextRequested === 'admin') {
+        document.getElementById('pin-title').innerText = state.adminPin ? "ENTER MASTER ADMIN PIN" : "DEFINE MASTER ADMIN PIN";
+      } else {
+        document.getElementById('pin-title').innerText = state.pin ? "ENTER LOG ENTRY PIN" : "DEFINE LOG ENTRY PIN";
+      }
+      document.getElementById('pin-overlay').style.display = 'flex';
+    }
+
+    function addPin(num) {
+      if(pinBuffer.length < 4) pinBuffer += num;
+      document.getElementById('pin-dots').innerText = "*".repeat(pinBuffer.length);
+      if(pinBuffer.length === 4) setTimeout(verifyPin, 150);
+    }
+    function clearPin() { pinBuffer = ""; document.getElementById('pin-dots').innerText = ""; }
+    function closeOverlays() { document.getElementById('pin-overlay').style.display = 'none'; }
+    
+    function verifyPin() {
+      if(state.securityContextRequested === 'admin') {
+        if(!state.adminPin) { 
+          localStorage.setItem('sc_admin_pin', pinBuffer); state.adminPin = pinBuffer; closeOverlays(); 
+          if(state.pendingAction) { state.pendingAction(); state.pendingAction = null; }
+        } else {
+          if(pinBuffer === state.adminPin) { closeOverlays(); if(state.pendingAction) { state.pendingAction(); state.pendingAction = null; } 
+          } else { alert("Security Violation: Incorrect Master Admin PIN."); clearPin(); }
+        }
+      } else {
+        if(!state.pin) { 
+          localStorage.setItem('sc_pin', pinBuffer); state.pin = pinBuffer; closeOverlays(); 
+          if(!state.adminPin) { setTimeout(() => { openSecurityGate(null, 'admin'); }, 300); } 
+          else if(state.pendingAction) { state.pendingAction(); state.pendingAction = null; }
+        } else {
+          if(pinBuffer === state.pin) { closeOverlays(); if(state.pendingAction) { state.pendingAction(); state.pendingAction = null; } 
+          } else { alert("Access Denied: Incorrect Entry PIN."); clearPin(); }
+        }
+      }
+    }
+
+    function changePinClick(mode) {
+      const newPin = prompt("Define new 4-digit numeric sequence:");
+      if(!newPin || newPin.length !== 4 || isNaN(newPin)) return alert("Error: PIN must be a 4-digit sequence.");
+      openSecurityGate(() => {
+        if(mode === 'entry') { localStorage.setItem('sc_pin', newPin); state.pin = newPin; alert("Log entry pin modified."); } 
+        else { localStorage.setItem('sc_admin_pin', newPin); state.adminPin = newPin; alert("Master Admin validation pin updated."); }
+      }, 'admin'); 
+    }
+
+    function clearData() { 
+      if(confirm("CRITICAL WARNING: Wipe entire transaction history?")) {
+        openSecurityGate(() => { db.ref(`users/${state.user.uid}`).remove().then(() => location.reload()); }, 'admin'); 
+      }
+    }
+
+    function shortcut(type) {
+      const phone = prompt("Enter contact (e.g., 254712345678):"); if(!phone) return;
+      if(type === 'whatsapp') window.open(`https://wa.me/${phone}?text=Schoompa%20Business%20Sync%20Reminder.`, '_blank');
+      else window.open(`sms:${phone}?body=Schoompa Business System Notice.`);
+    }
+
+    function exportData() {
+      let csv = "Transaction ID,Date,Entry Type,Category,Subcategory,SKU Item,Quantity,Cost Price,Retail Price,Cash Inflow,Realized Profit,Outstanding Debt,Client Entity,Gateway Route,Last Payment Settlement Date\n";
+      state.ledger.forEach(t => csv += `${t.id},${t.date||''},${t.type||''},${t.cat||''},${t.subcat||''},${t.item||''},${t.qty||0},${t.cost||0},${t.sell||0},${t.received||0},${t.profit||0},${t.debtAmount||0},${t.customer||''},${t.payMode||''},${t.lastPaymentDate||''}\n`);
+      const a = document.createElement('a'); a.href = window.URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `SCOOMPA_Ledger_${new Date().toISOString().split('T')[0]}.csv`; a.click();
+    }
+
+    // Dropdowns
+    function buildCategoryDropdown() {
+      let html = ""; for(let cat in state.catalog) html += `<option value="${cat}">${cat}</option>`;
+      document.getElementById('sel-cat').innerHTML = html; buildSubcategoryDropdown();
+    }
+    function buildSubcategoryDropdown() {
+      const cat = document.getElementById('sel-cat').value; let html = "";
+      if(state.catalog[cat]) for(let sub in state.catalog[cat]) html += `<option value="${sub}">${sub}</option>`;
+      document.getElementById('sel-subcat').innerHTML = html; buildItemDropdown();
+    }
+    function buildItemDropdown() {
+      const cat = document.getElementById('sel-cat').value, sub = document.getElementById('sel-subcat').value; let html = "";
+      if(state.catalog[cat] && state.catalog[cat][sub]) state.catalog[cat][sub].forEach(item => html += `<option value="${item}">${item}</option>`);
+      document.getElementById('sel-item').innerHTML = html; fetchLatestPrices();
+    }
+    function buildAnalyticsDropdown() {
+      let html = "<option value=''>-- Select an Item --</option>";
+      let items = [];
+      for(let cat in state.catalog) {
+        for(let sub in state.catalog[cat]) {
+          state.catalog[cat][sub].forEach(item => { if(!items.includes(item)) items.push(item); });
+        }
+      }
+      items.forEach(item => html += `<option value="${item}">${item}</option>`);
+      document.getElementById('analytics-item').innerHTML = html;
+    }
+    function addNewOption(level) {
+      const name = prompt(`Assign classification for new [${level}]:`); if(!name || name.trim() === "") return;
+      if(level === 'cat') { if(!state.catalog[name]) state.catalog[name] = { "Standard": ["Misc"] }; } 
+      else if (level === 'subcat') { const cat = document.getElementById('sel-cat').value; if(!state.catalog[cat][name]) state.catalog[cat][name] = ["Misc"]; } 
+      else if (level === 'item') { const cat = document.getElementById('sel-cat').value, sub = document.getElementById('sel-subcat').value; if(!state.catalog[cat][sub].includes(name)) state.catalog[cat][sub].push(name); }
+      saveCatalogCloud();
+    }
+
+    function fetchLatestPrices() {
+      const item = document.getElementById('sel-item').value; if(!item) return;
+      let latestCost = 0, latestSell = 0;
+      for(let i=0; i<state.ledger.length; i++){
+        if(state.ledger[i].item === item) {
+          if(state.ledger[i].type === 'stock' && latestCost === 0) latestCost = state.ledger[i].cost;
+          if(state.ledger[i].type === 'sale' && latestSell === 0) latestSell = state.ledger[i].sell;
+        }
+      }
+      document.getElementById('e-cost').value = latestCost || ""; document.getElementById('e-sell').value = latestSell || "";
+      calcDynamicProfit();
+    }
+
+    function calcDynamicProfit() {
+      const qty = parseFloat(document.getElementById('e-qty').value) || 1;
+      const cost = parseFloat(document.getElementById('e-cost').value) || 0;
+      const sell = parseFloat(document.getElementById('e-sell').value) || 0;
+      const receivedInput = document.getElementById('e-received').value;
+      const expectedTotal = sell * qty;
+      const received = receivedInput === "" ? expectedTotal : (parseFloat(receivedInput) || 0);
+      const profit = received - (cost * qty);
+      if(state.entryType === 'sale') {
+        document.getElementById('e-profit-display').value = `KES ${profit.toFixed(2)}`;
+        document.getElementById('e-profit-display').style.color = profit >= 0 ? "var(--g5)" : "var(--rd)";
+      }
+    }
+
+    function setEntryType(type) {
+      state.entryType = type;
+      document.querySelectorAll('.btn-row button').forEach(b => b.classList.remove('active'));
+      document.getElementById(`btn-type-${type}`).classList.add('active');
+      document.getElementById('dropdowns-container').style.display = type === 'exp' ? 'none' : 'block';
+      document.getElementById('exp-container').style.display = type === 'exp' ? 'block' : 'none';
+      document.getElementById('wrap-sell-unit').style.display = type === 'exp' ? 'none' : 'block';
+      document.getElementById('wrap-received').style.display = type === 'sale' ? 'block' : 'none';
+      document.getElementById('wrap-sale-extras').style.display = type === 'sale' ? 'block' : 'none';
+      document.getElementById('lbl-qty').innerText = type === 'exp' ? "Operational Multiplier" : "Quantity Matrix";
+      document.getElementById('lbl-cost').innerText = type === 'exp' ? "Total Expense Value" : "Wholesale Base Value Cost (Unit)";
+      calcDynamicProfit();
+    }
+
+    function setDashView(type) {
+      state.dashView = type;
+      document.getElementById('tog-dash-sale').classList.remove('active'); document.getElementById('tog-dash-sale').style.background = 'var(--surface)';
+      document.getElementById('tog-dash-stock').classList.remove('active'); document.getElementById('tog-dash-stock').style.background = 'var(--surface)';
+      document.getElementById('tog-dash-exp').classList.remove('active'); document.getElementById('tog-dash-exp').style.background = 'var(--surface)';
+      const activeBtn = document.getElementById(`tog-dash-${type}`);
+      activeBtn.classList.add('active'); activeBtn.style.background = 'var(--accent)';
+      renderAllViews();
+    }
+
+    function initiateSecureSave() { 
+      document.getElementById('e-date').value = document.getElementById('e-date').value || new Date().toISOString().split('T')[0];
+      openSecurityGate(commitTransaction, 'standard'); 
+    }
+
+    function commitTransaction() {
+      const id = state.editingId ? state.editingId : "TX-" + Date.now();
+      const date = document.getElementById('e-date').value;
+      const qty = parseFloat(document.getElementById('e-qty').value) || 1;
+      const cost = parseFloat(document.getElementById('e-cost').value) || 0;
+      
+      let entry = { id, type: state.entryType, date, qty, cost, timestamp: Date.now() };
+
+      if(state.entryType === 'exp') {
+        entry.item = document.getElementById('e-exp-desc').value || "General Expense";
+      } else {
+        entry.cat = document.getElementById('sel-cat').value || "General";
+        entry.subcat = document.getElementById('sel-subcat').value || "Uncategorized";
+        entry.item = document.getElementById('sel-item').value || "Misc Item";
+        entry.sell = parseFloat(document.getElementById('e-sell').value) || 0;
+
+        if(state.entryType === 'sale') {
+          const expectedTotal = entry.sell * qty;
+          const receivedInput = document.getElementById('e-received').value;
+          const received = receivedInput === "" ? expectedTotal : (parseFloat(receivedInput) || 0);
+          if(received < expectedTotal && !document.getElementById('e-cust').value.trim()) return alert("Unpaid credit requires client identity.");
+          entry.received = received; entry.profit = received - (cost * qty);
+          entry.customer = document.getElementById('e-cust').value || "Walk-in Buyer";
+          entry.payMode = document.querySelector('input[name="pay_mode"]:checked').value;
+          entry.isDebt = received < expectedTotal; entry.debtAmount = expectedTotal - received; entry.totalValue = expectedTotal;
+          entry.lastPaymentDate = date; 
+        }
+      }
+
+      db.ref(`users/${state.user.uid}/ledger/${id}`).set(entry).then(() => {
+        document.getElementById('e-qty').value = "1"; document.getElementById('e-cost').value = ""; document.getElementById('e-sell').value = "";
+        document.getElementById('e-received').value = ""; document.getElementById('e-exp-desc').value = ""; document.getElementById('e-cust').value = "";
+        state.editingId = null; 
+        document.getElementById('btn-submit-entry').innerText = "Commit Transaction Architecture";
+        calcDynamicProfit(); navTo('dash', document.querySelectorAll('.nb')[0]);
+      }).catch(error => showSystemError("WRITE DENIED", error.message));
+    }
+
+    function triggerEdit(id) {
+      openSecurityGate(() => {
+        const tx = state.ledger.find(t => t.id === id);
+        if(!tx) return;
+        state.editingId = id;
+        
+        setEntryType(tx.type);
+        document.getElementById('e-date').value = tx.date;
+        document.getElementById('e-qty').value = tx.qty;
+        document.getElementById('e-cost').value = tx.cost;
+        
+        if(tx.type === 'sale' || tx.type === 'stock') {
+          setTimeout(() => { 
+             document.getElementById('sel-cat').value = tx.cat || "General";
+             document.getElementById('sel-subcat').value = tx.subcat || "Uncategorized";
+             document.getElementById('sel-item').value = tx.item || "Misc Item";
+          }, 100);
+        }
+
+        if(tx.type === 'sale') {
+           document.getElementById('e-sell').value = tx.sell;
+           document.getElementById('e-received').value = tx.received;
+           document.getElementById('e-cust').value = tx.customer || "";
+           document.querySelector(`input[name="pay_mode"][value="${tx.payMode || 'Cash'}"]`).checked = true;
+        } else if(tx.type === 'exp') {
+           document.getElementById('e-exp-desc').value = tx.item;
+        }
+        
+        document.getElementById('btn-submit-entry').innerText = "Update Existing Transaction";
+        navTo('entry', document.querySelectorAll('.nb')[1]);
+      }, 'admin'); 
+    }
+
+    function triggerDelete(id) { 
+      if(confirm("Erase record globally from database architecture?")) {
+        openSecurityGate(() => db.ref(`users/${state.user.uid}/ledger/${id}`).remove(), 'admin'); 
+      }
+    }
+
+    // --- DEBT PAYMENT CALENDAR MODAL LOGIC ---
+    let activeDebtId = null;
+    let activeDebtCustomer = "";
+    let activeDebtRemaining = 0;
+
+    function openDebtPaymentModal(debtId, customerName, remainingAmt) {
+        activeDebtId = debtId;
+        activeDebtCustomer = customerName;
+        activeDebtRemaining = remainingAmt;
+        
+        document.getElementById('modal-debt-info').innerText = `Customer: ${customerName} | Remaining: KES ${remainingAmt}`;
+        document.getElementById('modal-debt-amount').value = '';
+        document.getElementById('modal-debt-date').value = new Date().toISOString().split('T')[0];
+        
+        document.getElementById('debt-modal-wrapper').style.display = 'flex';
+    }
+
+    function closeDebtPaymentModal() {
+        document.getElementById('debt-modal-wrapper').style.display = 'none';
+    }
+
+    function confirmDebtPayment() {
+        let amountPaid = parseFloat(document.getElementById('modal-debt-amount').value);
+        let selectedDate = document.getElementById('modal-debt-date').value;
+        
+        if (!amountPaid || amountPaid <= 0) { alert("Enter a valid amount."); return; }
+        if (amountPaid > activeDebtRemaining) { alert("Amount exceeds remaining debt!"); return; }
+        if (!selectedDate) { alert("Please pick a date from the calendar."); return; }
+
+        let tx = state.ledger.find(x => x.id === activeDebtId);
+        if(tx) {
+            let updatedDebt = (tx.debtAmount || 0) - amountPaid;
+            
+            // 1. Update the original debt transaction balance
+            db.ref(`users/${state.user.uid}/ledger/${activeDebtId}`).update({
+                received: (tx.received || 0) + amountPaid,
+                profit: (tx.profit || 0) + amountPaid, 
+                debtAmount: updatedDebt > 0 ? updatedDebt : 0,
+                isDebt: updatedDebt > 0,
+                lastPaymentDate: selectedDate
+            });
+
+            // 2. Automatically log the recovery as a new sale transaction mapped to the chosen date
+            const recoveryId = "REC-" + Date.now();
+            db.ref(`users/${state.user.uid}/ledger/${recoveryId}`).set({
+                id: recoveryId,
+                type: 'sale',
+                date: selectedDate,
+                qty: 0,
+                cost: 0,
+                sell: 0,
+                received: amountPaid,
+                profit: amountPaid, // 100% profit contribution since cost was counted in the original sale
+                item: `Debt Recovery - ${activeDebtCustomer}`,
+                cat: tx.cat || "Finance",
+                subcat: tx.subcat || "Recovery",
+                customer: activeDebtCustomer,
+                payMode: "Cash",
+                isDebt: false,
+                debtAmount: 0,
+                totalValue: amountPaid,
+                timestamp: Date.now()
+            });
+        }
+        closeDebtPaymentModal();
+    }
+    // --- END MODAL LOGIC ---
+
+    function navTo(tabId, btn) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('on'));
+      document.querySelectorAll('.nb').forEach(b => b.classList.remove('on'));
+      document.getElementById('tab-' + tabId).classList.add('on');
+      if(btn) btn.classList.add('on');
+      renderAllViews();
+    }
+
+    function clearFilters() {
+      document.getElementById('filter-date').value = '';
+      document.getElementById('filter-range').value = 'all';
+      document.getElementById('search-hist').value = '';
+      renderAllViews();
+    }
+
+    function filterStockList(term) {
+      const items = document.getElementById('stock-list').getElementsByClassName('search-row');
+      for(let i of items) i.style.display = i.getAttribute('data-search').toLowerCase().includes(term.toLowerCase()) ? 'flex' : 'none';
+    }
+    
+    function filterDebtList(term) {
+      const items = document.getElementById('debt-list').getElementsByClassName('search-row');
+      for(let i of items) i.style.display = i.getAttribute('data-search').toLowerCase().includes(term.toLowerCase()) ? 'flex' : 'none';
+    }
+
+    // STATS ANALYTICS RENDER
+    function renderAnalytics() {
+      const item = document.getElementById('analytics-item').value;
+      const dateVal = document.getElementById('analytics-date').value;
+      const rangeVal = document.getElementById('analytics-range').value;
+      
+      let units = 0, rev = 0, cost = 0, profit = 0;
+
+      if(item) {
+        const now = new Date(); const todayStr = now.toISOString().split('T')[0];
+        const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay());
+        const startOfWeekStr = startOfWeek.toISOString().split('T')[0];
+        const startOfMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+
+        state.ledger.forEach(tx => {
+           if(tx.item === item && tx.type === 'sale') {
+              const txDate = tx.date || '';
+              let match = true;
+              if (rangeVal === 'daily') match = (txDate === todayStr);
+              else if (rangeVal === 'weekly') match = (txDate >= startOfWeekStr && txDate <= todayStr);
+              else if (rangeVal === 'monthly') match = (txDate >= startOfMonthStr && txDate <= todayStr);
+              if (dateVal) match = (txDate === dateVal);
+
+              if(match) {
+                 const q = parseFloat(tx.qty) || 0;
+                 const c = parseFloat(tx.cost) || 0;
+                 units += q;
+                 rev += (parseFloat(tx.received) || 0);
+                 cost += (q * c);
+                 profit += (parseFloat(tx.profit) || 0);
+              }
+           }
+        });
+      }
+      
+      document.getElementById('ana-units').innerText = units.toLocaleString();
+      document.getElementById('ana-rev').innerText = "KES " + rev.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('ana-cost').innerText = "KES " + cost.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('ana-profit').innerText = "KES " + profit.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('ana-profit').style.color = profit >= 0 ? 'var(--g5)' : 'var(--rd)';
+    }
+
+    function renderAllViews() {
+      const selectedDate = document.getElementById('filter-date') ? document.getElementById('filter-date').value : '';
+      const filterRange = document.getElementById('filter-range') ? document.getElementById('filter-range').value : 'all';
+      const searchTerm = document.getElementById('search-hist') ? document.getElementById('search-hist').value.toLowerCase() : '';
+
+      let rev = 0, exp = 0, debt = 0, profit = 0;
+      let dashHtml = "", histHtml = "", debtHtml = "", stockHtml = "";
+      let stockCounts = {};
+      let latestSellPrices = {};
+      let dashDebtCount = 0;
+      let dashDebtHtml = "";
+
+      // 1. Calculate All-Time metrics (Stock & Debts)
+      state.ledger.forEach(tx => {
+        const txType = tx.type || 'sale'; const txItem = tx.item || 'Unknown SKU';
+        const txQty = parseFloat(tx.qty) || 0; const txCost = parseFloat(tx.cost) || 0;
+        const txSell = parseFloat(tx.sell) || 0; const txDebtAmount = parseFloat(tx.debtAmount) || 0;
+
+        if (txType === 'sale') {
+          // Exclude Debt Recoveries from regular stock count manipulation
+          if(!txItem.includes("Debt Recovery - ")) {
+              if (!stockCounts[txItem]) stockCounts[txItem] = { qty: 0, cost: txCost, cat: tx.cat };
+              stockCounts[txItem].qty -= txQty;
+              if (!latestSellPrices[txItem]) latestSellPrices[txItem] = txSell;
+          }
+
+          if (tx.isDebt && txDebtAmount > 0) {
+            debt += txDebtAmount;
+            const pct = tx.totalValue > 0 ? ((tx.received / tx.totalValue) * 100).toFixed(1) : '0.0';
+            const payStr = tx.lastPaymentDate ? `<div style="color:var(--accent); font-size:10px; margin-top:2px;">Last Paid: ${tx.lastPaymentDate}</div>` : '';
+            
+            debtHtml += `
+              <div class="card search-row" data-search="${tx.customer} ${txItem}">
+                <div class="card-top">
+                  <div>
+                    <div class="c-title">${tx.customer}</div>
+                    <div class="c-sub">${txItem} | Valuation: KES ${tx.totalValue}</div>
+                    <div style="margin-top:4px; font-size:11px;"><span style="color:var(--g5)">Paid: KES ${tx.received}</span> | <span style="color:var(--rd); font-weight:bold;">Owed: KES ${txDebtAmount}</span></div>
+                    ${payStr}
+                  </div>
+                  <button style="background:var(--g5); color:white; border:none; padding:8px 12px; border-radius:6px; font-weight:bold; font-size:11px; cursor:pointer;" onclick="openDebtPaymentModal('${tx.id}', '${tx.customer}', ${txDebtAmount})">Pay Installment</button>
+                </div>
+              </div>`;
+              
+            if(dashDebtCount < 5) {
+                dashDebtHtml += `<div style="margin-bottom:6px; display:flex; justify-content:space-between; border-bottom:1px solid rgba(245, 158, 11, 0.2); padding-bottom:4px;">
+                <span><b>${tx.customer}</b> <span style="color:var(--gm); font-size:10px;">(${txItem})</span></span> 
+                <span style="color:var(--rd); font-weight:700;">KES ${txDebtAmount.toLocaleString()}</span></div>`;
+                dashDebtCount++;
+            }
+          }
+        } else if (txType === 'stock') {
+          if (!stockCounts[txItem]) stockCounts[txItem] = { qty: 0, cost: txCost, cat: tx.cat };
+          stockCounts[txItem].qty += txQty; stockCounts[txItem].cost = txCost;
+          if (!latestSellPrices[txItem] && txSell > 0) latestSellPrices[txItem] = txSell;
+        }
+      });
+
+      if(dashDebtCount > 0) {
+        document.getElementById('dash-debt-box').style.display = "block";
+        document.getElementById('dash-debt-list').innerHTML = dashDebtHtml;
+      } else { document.getElementById('dash-debt-box').style.display = "none"; }
+
+      // 2. Filter Ledger 
+      const now = new Date(); const todayStr = now.toISOString().split('T')[0];
+      const startOfWeek = new Date(now); startOfWeek.setDate(now.getDate() - now.getDay());
+      const startOfWeekStr = startOfWeek.toISOString().split('T')[0];
+      const startOfMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+
+      let filterSalesTotal = 0; let filterExpTotal = 0;
+      let itemizedSales = {}; 
+
+      let filteredLedger = state.ledger.filter(tx => {
+        const txDate = tx.date || '';
+        const matchesSearch = !searchTerm || (tx.item || "").toLowerCase().includes(searchTerm) || (tx.customer || "").toLowerCase().includes(searchTerm);
+
+        let matchesRange = true;
+        if (filterRange === 'daily') matchesRange = (txDate === todayStr);
+        else if (filterRange === 'weekly') matchesRange = (txDate >= startOfWeekStr && txDate <= todayStr);
+        else if (filterRange === 'monthly') matchesRange = (txDate >= startOfMonthStr && txDate <= todayStr);
+
+        if (selectedDate) matchesRange = (txDate === selectedDate);
+        return matchesSearch && matchesRange;
+      });
+
+      let dashItemCount = 0;
+
+      filteredLedger.forEach((tx, index) => {
+        const txType = tx.type || 'sale';
+        const txReceived = parseFloat(tx.received) || 0;
+        const txCost = parseFloat(tx.cost) || 0;
+        const txQty = parseFloat(tx.qty) || 0;
+        const txProfit = parseFloat(tx.profit) || 0;
+
+        if(txType === 'sale') {
+          rev += txReceived; profit += txProfit; filterSalesTotal += txReceived;
+          if(!tx.item.includes("Debt Recovery - ")) {
+              if(!itemizedSales[tx.item]) itemizedSales[tx.item] = 0;
+              itemizedSales[tx.item] += txQty;
+          }
+        } else if (txType === 'exp') {
+          exp += txCost; filterExpTotal += txCost;
+        }
+
+        const amt = txType === 'sale' ? txReceived : (txType === 'exp' ? txCost : (txCost * txQty));
+        const subInfo = txType === 'sale' ? `${tx.payMode || 'Cash'} | ${tx.customer || 'Walk-in'} ${tx.isDebt ? ' | <span style="color:var(--rd)">Credit</span>' : ''}` : (txType === 'exp' ? `Overhead Expense` : `${tx.cat} | ${tx.subcat}`);
+        
+        // Exclude Debt Recoveries from showing an edit button to prevent recursive math errors
+        const isRecovery = tx.item && tx.item.includes("Debt Recovery - ");
+
+        const rowHtml = `
+          <div class="card search-row" data-search="${tx.item} ${tx.customer} ${txType}">
+            <div class="card-top">
+              <div>
+                <div class="c-title">${tx.item} ${!isRecovery ? `<span style="font-weight:400; font-size:12px; color:var(--gm);">x${txQty}</span>` : ''}</div>
+                <div class="c-sub">${tx.date} | ${txType.toUpperCase()} | ${subInfo}</div>
+                ${txType === 'sale' ? `<div style="font-size:10px; color:var(--g5); font-weight:bold; margin-top:2px;">Margin Change: KES ${txProfit.toFixed(2)}</div>` : ''}
+              </div>
+              <div style="text-align:right;">
+                <div class="c-val" style="color: var(--${txType === 'sale' ? 'g5' : (txType === 'exp' ? 'rd' : 'am')})">${txType === 'sale' ? '+' : '-'} KES ${(amt || 0).toLocaleString(undefined, {minimumFractionDigits: 2})}</div>
+                <div style="display:flex; gap:5px; justify-content:flex-end;">
+                  ${!isRecovery ? `<button style="margin-top:5px; background:none; border:1px solid var(--accent); color:var(--accent); border-radius:4px; padding:4px 8px; font-size:10px; cursor:pointer;" onclick="triggerEdit('${tx.id}')">Edit</button>` : ''}
+                  <button style="margin-top:5px; background:none; border:1px solid var(--rd); color:var(--rd); border-radius:4px; padding:4px 8px; font-size:10px; cursor:pointer;" onclick="triggerDelete('${tx.id}')">Erase</button>
+                </div>
+              </div>
+            </div>
+          </div>`;
+
+        histHtml += rowHtml;
+        if (txType === state.dashView && dashItemCount < 15) { dashHtml += rowHtml; dashItemCount++; }
+      });
+
+      let itemizedHtml = "";
+      for(let item in itemizedSales) {
+         itemizedHtml += `<div style="display:flex; justify-content:space-between; border-bottom:1px solid var(--border); padding: 8px 0;"><span>${item}</span> <strong>${itemizedSales[item]} units sold</strong></div>`;
+      }
+      const itemBanner = document.getElementById('itemized-sales-banner');
+      if(Object.keys(itemizedSales).length > 0 && (filterRange !== 'all' || selectedDate)) {
+         itemBanner.style.display = 'block'; document.getElementById('itemized-sales-list').innerHTML = itemizedHtml;
+      } else { itemBanner.style.display = 'none'; }
+
+      const totalsBanner = document.getElementById('hist-totals-banner');
+      if(filterRange !== 'all' || selectedDate) {
+         totalsBanner.style.display = 'block';
+         totalsBanner.innerHTML = `FILTERED TOTALS <br> <span style="color:var(--text); font-size:12px;">Sales: KES ${filterSalesTotal.toLocaleString()} &nbsp;|&nbsp; Expenses: KES ${filterExpTotal.toLocaleString()}</span>`;
+      } else { totalsBanner.style.display = 'none'; }
+
+      // 3. Build Stock HTML 
+      let invested = 0, potential = 0, restockAlertsHtml = "", lowStockCount = 0;
+
+      for(let item in stockCounts) {
+        const q = stockCounts[item].qty || 0; const uCost = stockCounts[item].cost || 0;
+        const statusColor = q > 5 ? 'var(--g5)' : (q > 0 ? 'var(--am)' : 'var(--rd)');
+        
+        if(q > 0) { invested += (q * uCost); potential += (q * (latestSellPrices[item] || (uCost * 1.25))); }
+
+        if (q <= 3) {
+          lowStockCount++;
+          restockAlertsHtml += `<div style="margin-bottom:4px; display:flex; justify-content:space-between;"><span>⚠️ <b>${item}</b></span> <span style="color:var(--rd); font-weight:700;">Current Stock: ${q} units</span></div>`;
+        }
+
+        stockHtml += `
+          <div class="card search-row" data-search="${item} ${stockCounts[item].cat || ''}">
+            <div class="card-top" style="align-items:center;">
+              <div>
+                <div class="c-title">${item}</div>
+                <div class="c-sub">Category Cluster: ${stockCounts[item].cat || 'General'} | Cost/Unit: KES ${uCost}</div>
+              </div>
+              <div style="font-family:'Space Mono', monospace; font-size:22px; font-weight:800; color:${statusColor};">${q}</div>
+            </div>
+          </div>`;
+      }
+
+      if(lowStockCount > 0) {
+        document.getElementById('restock-box').style.display = "block";
+        document.getElementById('restock-alerts-list').innerHTML = restockAlertsHtml;
+      } else { document.getElementById('restock-box').style.display = "none"; }
+
+      // 4. Core Trajectory Analytics Engine
+      const totalNetProfit = profit - exp;
+      let diagnosticMessage = ""; let suggestionsListHtml = "";
+
+      if(state.ledger.length === 0) {
+        diagnosticMessage = "System database unpopulated. Run active operational streams to generate systemic optimization analysis updates.";
+        suggestionsListHtml = "<li>Log active store transactions to enable diagnostic evaluations.</li>";
+      } else {
+        if (totalNetProfit > 0) {
+          if (debt > (rev * 0.25)) { diagnosticMessage = `The node is moving in a <span style="color:var(--g5); font-weight:bold;">POSITIVE direction</span> with KES ${totalNetProfit.toLocaleString(undefined, {minimumFractionDigits:2})} net profit. However, liquidity stability is at risk because capital retention is tied up in accounts receivable.`; } 
+          else { diagnosticMessage = `The node is moving in an <span style="color:var(--g5); font-weight:bold;">EXCELLENT upward trend</span>. Operations are healthy, maintaining KES ${totalNetProfit.toLocaleString(undefined, {minimumFractionDigits:2})} net profit with balanced operational overhead limits.`; }
+        } else if (totalNetProfit === 0) { diagnosticMessage = "The business is maintaining a flat performance structure. Inflow points are exactly offsetting wholesale operational metrics and resource expenses.";
+        } else { diagnosticMessage = `The node is tracking a <span style="color:var(--rd); font-weight:bold;">NEGATIVE trend (Deficit)</span> of KES ${Math.abs(totalNetProfit).toLocaleString(undefined, {minimumFractionDigits:2})}. Outflow velocity, overhead allocations, or pricing gaps are outpacing capital inflows.`; }
+
+        if (lowStockCount > 0) suggestionsListHtml += `<li><b>Inventory Pipeline:</b> Restock critical SKUs (${lowStockCount} items low). Capitalize on supply lines to avoid missing upcoming customer demand.</li>`;
+        else suggestionsListHtml += `<li><b>Inventory Pipeline:</b> Supply nodes are stable. Maintain optimization benchmarks to keep asset turnover consistent.</li>`;
+
+        if (debt > (rev * 0.15)) suggestionsListHtml += `<li><b>Credit Exposure:</b> Outstanding credit (KES ${debt.toLocaleString()}) poses a liquid cash flow threat. Restrict unpaid allowances and step up collection schedules.</li>`;
+        if (exp > (rev * 0.3)) suggestionsListHtml += `<li><b>Overhead Mitigation:</b> Operational expenses represent a high share of total revenue. Audit logistics, utility usage, and fixed overhead pools.</li>`;
+        if (suggestionsListHtml === "") suggestionsListHtml = "<li>Operational stability verified. Expand current strategies and check metrics regularly.</li>";
+      }
+
+      document.getElementById('insights-text').innerHTML = diagnosticMessage;
+      document.getElementById('insights-suggestions').innerHTML = suggestionsListHtml;
+
+      // 5. Update DOM Global Fields
+      document.getElementById('kpi-profit').innerText = "KES " + (totalNetProfit).toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('kpi-profit').style.color = (totalNetProfit) >= 0 ? "var(--g5)" : "var(--rd)";
+      document.getElementById('kpi-rev').innerText = "KES " + rev.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('kpi-debt').innerText = "KES " + debt.toLocaleString(undefined, {minimumFractionDigits: 2});
+      document.getElementById('kpi-invested').innerText = "KES " + invested.toLocaleString(undefined, {minimumFractionDigits: 2});
+
+      document.getElementById('dash-list').innerHTML = dashHtml || `<p style='text-align:center; color:var(--gm); padding:20px;'>No ${state.dashView} records found.</p>`;
+      document.getElementById('hist-list').innerHTML = histHtml || "<p style='text-align:center; color:var(--gm); padding:20px;'>No records match the current filters.</p>";
+      document.getElementById('debt-list').innerHTML = debtHtml || "<p style='text-align:center; color:var(--gm); padding:20px;'>Liquidity optimization perfect: No outstanding debts.</p>";
+      document.getElementById('stock-list').innerHTML = stockHtml || "<p style='text-align:center; color:var(--gm); padding:20px;'>Inventory metrics database unpopulated.</p>";
+    }
+  </script>
+</body>
+</html>
